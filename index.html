@@ -124,6 +124,22 @@ body { font-family:'Inter',sans-serif; background:var(--cream); color:var(--text
 .go-lb { background:var(--gu); border-radius:16px; padding:18px; width:100%; max-width:340px; }
 #s-qr { padding:32px 24px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:24px; text-align:center; flex:1; }
 </style>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script>
+var firebaseConfig = {
+  apiKey: "AIzaSyCWKIfwAYcVbGpt66DLzRHR6pfaBOdIa7Y",
+  authDomain: "celine-birthday.firebaseapp.com",
+  databaseURL: "https://celine-birthday-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "celine-birthday",
+  storageBucket: "celine-birthday.firebasestorage.app",
+  messagingSenderId: "370422897833",
+  appId: "1:370422897833:web:153c5f089511ba08ccddb8"
+};
+firebase.initializeApp(firebaseConfig);
+var db = firebase.database();
+</script>
 </head>
 <body>
 
@@ -164,7 +180,18 @@ body { font-family:'Inter',sans-serif; background:var(--cream); color:var(--text
       <div class="gc" id="gc3" onclick="startGame('ws')"><div class="gc-icon">🔤</div><div class="gc-title" id="ui-gc3-title">Word Scramble</div><div class="gc-desc" id="ui-gc3-desc">Entwirre Wörter</div><div class="gc-pts">bis 40 Pts</div></div>
       <div class="gc" id="gc4" onclick="startGame('mem')"><div class="gc-icon">🃏</div><div class="gc-title" id="ui-gc4-title">Memory</div><div class="gc-desc" id="ui-gc4-desc">Finde alle Paare</div><div class="gc-pts">bis 40 Pts</div></div>
       <div class="gc" onclick="showS('s-lb')" style="background:var(--gu);border-color:var(--gl)"><div class="gc-icon">🏆</div><div class="gc-title" id="ui-lb-title">Rangliste</div><div class="gc-desc" id="ui-lb-desc">Wer vorne?</div><div class="gc-pts">Live</div></div>
-      <div class="gc" onclick="showPodium()" style="background:#2d4a2d;border-color:#2d4a2d;grid-column:1/-1"><div class="gc-icon">🎉</div><div class="gc-title" id="ui-admin-title" style="color:white">Admin: Spiel beenden</div><div class="gc-desc" id="ui-admin-desc" style="color:var(--gp)">Podium mit Feuerwerk</div></div>
+      <div class="gc" onclick="askAdminPin()" style="background:#2d4a2d;border-color:#2d4a2d;grid-column:1/-1"><div class="gc-icon">🎉</div><div class="gc-title" id="ui-admin-title" style="color:white">Admin: Spiel beenden</div><div class="gc-desc" id="ui-admin-desc" style="color:var(--gp)">Podium mit Feuerwerk</div></div>
+
+<div id="pin-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:999;align-items:center;justify-content:center">
+  <div style="background:var(--cream);border-radius:20px;padding:32px 24px;width:90%;max-width:320px;text-align:center;display:flex;flex-direction:column;gap:16px">
+    <div style="font-size:32px">🔐</div>
+    <p style="font-family:'Playfair Display',serif;font-size:20px;color:var(--gd)">Admin PIN</p>
+    <input type="password" id="pin-input" placeholder="••••" maxlength="4" style="text-align:center;font-size:28px;letter-spacing:8px;padding:14px;border:1.5px solid var(--border);border-radius:12px;width:100%;font-family:'Playfair Display',serif;background:white;outline:none" onkeypress="if(event.key==='Enter')checkPin()">
+    <div id="pin-error" style="color:#d4736a;font-size:14px;display:none">Falscher PIN. Versuch nochmal.</div>
+    <button onclick="checkPin()" style="background:var(--gd);color:var(--gp);border:none;padding:14px;border-radius:12px;font-size:16px;cursor:pointer;font-family:'Inter',sans-serif">Bestätigen</button>
+    <button onclick="closePin()" style="background:transparent;color:var(--tm);border:1.5px solid var(--border);padding:12px;border-radius:12px;font-size:15px;cursor:pointer;font-family:'Inter',sans-serif">Abbrechen</button>
+  </div>
+</div>
     </div>
   </div>
 </div>
@@ -377,6 +404,10 @@ function applyLang() {
 function getLB() { try { return JSON.parse(localStorage.getItem(LK) || "[]"); } catch(e) { return []; } }
 function saveLB(d) { try { localStorage.setItem(LK, JSON.stringify(d)); } catch(e) {} }
 function updLB() {
+  // Save to Firebase
+  var key = pName.replace(/[.#$\[\]]/g, "_");
+  db.ref("scores/" + key).set({n:pName, a:pAv, src:pAvSrc, s:score});
+  // Also keep local copy
   var lb = getLB();
   var i = -1;
   lb.forEach(function(e,j){ if(e.n===pName) i=j; });
@@ -386,14 +417,19 @@ function updLB() {
   saveLB(lb); return lb;
 }
 function rndrLB(id) {
-  var lb=getLB(), el=document.getElementById(id);
-  if(!el) return;
+  var el=document.getElementById(id); if(!el) return;
   var med=["🥇","🥈","🥉"];
-  if(lb.length===0){el.innerHTML="<p style='color:var(--tm);text-align:center;padding:8px'>Noch keine Eintraege</p>";return;}
-  el.innerHTML = lb.slice(0,10).map(function(e,i){
-    var avH = e.src ? "<img src='"+e.src+"' style='width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0'>" : "<span>"+e.a+"</span>";
-    return "<div class='lb-row'><div class='lb-rank'>"+(med[i]||i+1)+"</div>"+avH+"<div class='lb-nm'>"+e.n+"</div><div class='lb-sc'>"+e.s+" Pts</div></div>";
-  }).join("");
+  el.innerHTML="<p style='color:var(--tm);text-align:center;padding:8px'>Lade...</p>";
+  db.ref("scores").orderByChild("s").limitToLast(10).on("value", function(snap) {
+    var entries=[];
+    snap.forEach(function(c){ entries.push(c.val()); });
+    entries.sort(function(a,b){return b.s-a.s;});
+    if(entries.length===0){el.innerHTML="<p style='color:var(--tm);text-align:center;padding:8px'>Noch keine Eintraege</p>";return;}
+    el.innerHTML=entries.slice(0,10).map(function(e,i){
+      var avH=e.src?"<img src='"+e.src+"' style='width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0'>":"<span>"+e.a+"</span>";
+      return "<div class='lb-row'><div class='lb-rank'>"+(med[i]||i+1)+"</div>"+avH+"<div class='lb-nm'>"+e.n+"</div><div class='lb-sc'>"+e.s+" Pts</div></div>";
+    }).join("");
+  });
 }
 function showS(id) {
   document.querySelectorAll(".screen").forEach(function(s){ s.classList.remove("active"); });
@@ -401,6 +437,27 @@ function showS(id) {
   if(id==="s-lb") rndrLB("lb-full");
   updSc();
 }
+function askAdminPin(){
+  document.getElementById("pin-overlay").style.display="flex";
+  setTimeout(function(){document.getElementById("pin-input").focus();},100);
+}
+function closePin(){
+  document.getElementById("pin-overlay").style.display="none";
+  document.getElementById("pin-input").value="";
+  document.getElementById("pin-error").style.display="none";
+}
+function checkPin(){
+  var pin=document.getElementById("pin-input").value;
+  if(pin==="2607"){
+    closePin();
+    showPodium();
+  }else{
+    document.getElementById("pin-error").style.display="block";
+    document.getElementById("pin-input").value="";
+    document.getElementById("pin-input").focus();
+  }
+}
+
 function updSc() {
   ["h-score","h-score2","wbi-sc","for-sc","ws-sc","pr-sc","mem-sc","go-hsc"].forEach(function(id){
     var el=document.getElementById(id); if(el) el.textContent=score+" Pts";
@@ -613,22 +670,43 @@ function endGame(g,pts){
   if(pAvSrc)goAv.innerHTML="<img src='"+pAvSrc+"' style='width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid var(--gold)'>";
   else goAv.textContent=pAv;
   var med=["🥇","🥈","🥉"];
-  document.getElementById("go-lb").innerHTML="<p style='font-size:16px;margin-bottom:10px;color:var(--gd)'>Rangliste</p>"+
-    lb.slice(0,5).map(function(e,i){
-      var avH=e.src?"<img src='"+e.src+"' style='width:28px;height:28px;border-radius:50%;object-fit:cover'>":"<span>"+e.a+"</span>";
-      return "<div class='lb-row'><div class='lb-rank'>"+(med[i]||i+1)+"</div>"+avH+"<div class='lb-nm'>"+e.n+"</div><div class='lb-sc'>"+e.s+"</div></div>";
-    }).join("");
+  // Load fresh leaderboard from Firebase for gameover screen
+  db.ref("scores").orderByChild("s").limitToLast(5).once("value", function(snap){
+    var entries=[];
+    snap.forEach(function(c){ entries.push(c.val()); });
+    entries.sort(function(a,b){return b.s-a.s;});
+    document.getElementById("go-lb").innerHTML="<p style='font-size:16px;margin-bottom:10px;color:var(--gd)'>Rangliste</p>"+
+      entries.slice(0,5).map(function(e,i){
+        var avH=e.src?"<img src='"+e.src+"' style='width:28px;height:28px;border-radius:50%;object-fit:cover'>":"<span>"+e.a+"</span>";
+        return "<div class='lb-row'><div class='lb-rank'>"+(med[i]||i+1)+"</div>"+avH+"<div class='lb-nm'>"+e.n+"</div><div class='lb-sc'>"+e.s+"</div></div>";
+      }).join("");
+  });
   showS("s-gameover");
 }
 
-function showPodium(){
-  var lb=getLB(),top3=lb.slice(0,3),med=["🥇","🥈","🥉"],colors=["#c9a84c","#8a9a8a","#c4885a"];
+function renderPodium(entries) {
+  var top3=entries.slice(0,3),med=["🥇","🥈","🥉"],colors=["#c9a84c","#8a9a8a","#c4885a"];
   document.getElementById("podium-inner").innerHTML=top3.map(function(e,i){
     var avH=e.src?"<img src='"+e.src+"' style='width:70px;height:70px;border-radius:50%;object-fit:cover;border:3px solid "+colors[i]+"'>":'<div style="font-size:50px">'+e.a+"</div>";
     return "<div style='text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px'>"+avH+"<div style='font-size:28px'>"+med[i]+"</div><div style='font-family:Playfair Display,serif;font-size:18px;color:var(--gp)'>"+e.n+"</div><div style='color:var(--gold);font-size:22px;font-weight:700'>"+e.s+" Pts</div></div>";
   }).join("");
   showS("s-podium"); launchFireworks();
 }
+function showPodium(){
+  // Set game_ended flag in Firebase -> triggers all devices
+  db.ref("game_ended").set(true);
+}
+// Listen for game_ended on all devices
+db.ref("game_ended").on("value", function(snap){
+  if(snap.val()===true){
+    db.ref("scores").orderByChild("s").limitToLast(10).once("value", function(s){
+      var entries=[];
+      s.forEach(function(c){ entries.push(c.val()); });
+      entries.sort(function(a,b){return b.s-a.s;});
+      renderPodium(entries);
+    });
+  }
+});
 
 function launchFireworks(){
   var canvas=document.getElementById("fw-canvas"),ctx=canvas.getContext("2d");
