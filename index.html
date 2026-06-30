@@ -296,6 +296,7 @@ var db = firebase.database();
     <div style="font-family:'Playfair Display',serif;font-size:36px;color:var(--gold)">🏆 Podium</div>
     <div id="podium-inner" style="display:flex;gap:24px;align-items:flex-end;justify-content:center;flex-wrap:wrap"></div>
     <button class="btn-s" id="ui-podium-back" style="color:var(--gp);border-color:var(--gp)" onclick="showS('s-menu')">Zurück</button>
+    <button class="btn-s" style="color:#d4736a;border-color:#d4736a" onclick="if(confirm(lang==='en'?'Reset leaderboard for a new round?':'Rangliste für neue Runde zurücksetzen?')){resetGame();showS('s-menu');}">🔄 Neue Runde starten</button>
   </div>
 </div>
 
@@ -695,6 +696,11 @@ function renderPodium(entries) {
 function showPodium(){
   // Set game_ended flag in Firebase -> triggers all devices
   db.ref("game_ended").set(true);
+}
+function resetGame(){
+  // Clear all scores and reset game_ended flag for a fresh round
+  db.ref("scores").remove();
+  db.ref("game_ended").set(false);
 }
 // Listen for game_ended on all devices
 db.ref("game_ended").on("value", function(snap){
